@@ -10,12 +10,12 @@ function light(x,y,z,color,power){
   l.position.set(x,y,z)
   scene.add(l)
 }
-light(-3,4,3,0xfff5e5,2.5)
+light(-3,4,3,0xfff5e5,2.5);light(2,-2,3,0xcdeeff,.62)
 light(3,2,-2,0x96ffff,4)
 light(-3,1,-3,0xffffff,2)
-import {athlete} from './athlete.js'
-const model=athlete(scene)
-let clip,motion='run',active='run',time=0,playing=true,slow=false,request=0,distance=0
+import {chest} from './chest.js'
+const model=chest(scene)
+let clip,motion='run',time=0,playing=true,slow=false,request=0
 const PI=Math.PI
 for(const n of [100,200,300,400,534.21,635.07,743.54,859.93,984.55])
   $('volume').add(new Option(n+' mL',n,false,n===400))
@@ -27,7 +27,7 @@ async function load(){
     const data=await response.json()
     if(id!==request)return
     clip=data
-    active=motion;model.bind(clip,volume)
+    model.bind(clip,volume)
     time=0
     $('status').textContent='●  '+motion.toUpperCase()+'  /  60 FPS DATA'
   }catch(e){if(id===request)$('status').textContent='読み込みエラー'}
@@ -41,13 +41,13 @@ $('motions').onclick=e=>{
 }
 $('play').onclick=()=>{$('play').textContent=(playing=!playing)?'一時停止':'再生'}
 $('slow').onclick=()=>$('slow').classList.toggle('active',slow=!slow)
-let angle=.65, elevation=.055, zoom=1
+let angle=.42, elevation=.18, zoom=1
 $('reset').onclick=()=>{angle=elevation=0;zoom=1}
 canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
 canvas.onpointermove=e=>{
   if(!canvas.hasPointerCapture(e.pointerId))return
   angle-=e.movementX*.009
-  elevation=T.MathUtils.clamp(elevation+e.movementY*.006,-.15,.55)
+  elevation=T.MathUtils.clamp(elevation+e.movementY*.006,-.65,.85)
 }
 canvas.onwheel=e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom*Math.exp(.001*e.deltaY),.42,1.6)}
 new ResizeObserver(()=>{
@@ -84,16 +84,12 @@ renderer.setAnimationLoop(now=>{
   if(playing)time=(time+dt*60*(slow?.25:1))%count
   const i=Math.floor(time),next=(i+1)%count
   const sample=arr=>arr[i].map((v,k)=>T.MathUtils.lerp(v,arr[next][k],time-i))
-  const [x,y,yaw]=sample(clip.poses),delta=sample(clip.frames)
-  if(playing)distance+=dt*(slow?.25:1)*(active==='run'?2.17:active==='walk'?.69:0)
-  model.animate(active,time/count,[x,y,yaw],delta,distance,$('dots').checked)
-  const target=(active==="jump"?1.045:.88)+Math.max(0,1-zoom)*.52
-  camera.position.setFromSphericalCoords(zoom*Math.max(active==="jump"?3.96:3.36,1.82/camera.aspect),PI/2-elevation,angle)
-  camera.position.y+=target
-  camera.lookAt(0,target,0)
+  const yaw=sample(clip.poses)[2],delta=sample(clip.frames)
+  model.animate(yaw,delta,$('dots').checked)
+  camera.position.setFromSphericalCoords(zoom*Math.max(.59,.69/camera.aspect),PI/2-elevation,angle)
+  camera.lookAt(0,0,0)
   renderer.render(scene,camera)
   chart(time,delta[clip.tip*3+1])
 })
 load()
-
 
