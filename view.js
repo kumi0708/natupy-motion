@@ -13,7 +13,7 @@ function light(x,y,z,color,power){
 light(-3,4,3,0xfff5e5,2.5);light(2,-2,3,0xcdeeff,.62)
 light(3,2,-2,0x96ffff,4)
 light(-3,1,-3,0xffffff,2)
-import {chest} from './chest.js'
+import {chest} from './chest.js?v=4'
 const model=chest(scene)
 let clip,motion='run',time=0,playing=true,slow=false,request=0
 const PI=Math.PI
@@ -23,7 +23,7 @@ async function load(){
   const id=++request, volume=+$('volume').value
   $('status').textContent='LOADING'
   try{
-    const response=await fetch('./clips/'+[motion,volume,$('condition').value].join('-')+'.json?v=2')
+    const response=await fetch('./clips/'+[motion,volume,$('condition').value].join('-')+'.json?v=4')
     const data=await response.json()
     if(id!==request)return
     clip=data
@@ -56,11 +56,39 @@ new ResizeObserver(()=>{
   camera.aspect=w/h
   camera.updateProjectionMatrix()
 }).observe(canvas)
-const g=$('plot').getContext('2d')
+const plot=$('plot'),g=plot.getContext('2d')
+function seek(frame){
+  if(!clip)return
+  playing=false
+  $('play').textContent='再生'
+  time=T.MathUtils.clamp(frame,0,clip.frames.length-1)
+}
+function scrub(event){
+  if(!clip)return
+  const box=plot.getBoundingClientRect()
+  seek(Math.round((event.clientX-box.left)/box.width*clip.frames.length))
+}
+plot.onpointerdown=e=>{plot.setPointerCapture(e.pointerId);scrub(e)}
+plot.onpointermove=e=>{if(plot.hasPointerCapture(e.pointerId))scrub(e)}
+plot.onkeydown=e=>{
+  if(!clip)return
+  const keys={ArrowLeft:-1,ArrowRight:1,ArrowDown:-1,ArrowUp:1}
+  if(Object.hasOwn(keys,e.key)){
+    e.preventDefault()
+    const count=clip.frames.length
+    seek((Math.floor(time)+keys[e.key]+count)%count)
+  }
+}
 function chart(frame,dy){
   $('mm').textContent=(dy*1000).toFixed(1)+' mm'
   g.clearRect(0,0,540,144)
   const ys=clip.frames.map(f=>f[clip.tip*3+1])
+  const number=Math.floor(frame)+1
+  $('frame').textContent=number+' / '+ys.length
+  plot.setAttribute('aria-valuemax',ys.length)
+  plot.setAttribute('aria-valuenow',number)
+  g.fillStyle='#78efd155'
+  g.fillRect(frame*540/ys.length,0,2,144)
   const scale=65/Math.max(.005,...ys.map(Math.abs))
   g.strokeStyle='#45545b'
   g.lineWidth=2

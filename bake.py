@@ -13,6 +13,27 @@ from natupy import SwayModel, drive_from_poses, VOLUMES_ML, CONDITIONS
 
 
 
+def jump_height(t, rise):
+    """Seconds from the apex. Match height, velocity and acceleration at contact."""
+    gravity = 9.80665
+    flight = math.sqrt(2*rise/gravity)
+    if t <= flight:
+        return rise - .5*gravity*t*t
+    duration = .15
+    u = (t-flight)/duration
+    depth = .137
+    if u < 1:
+        # Quintic Hermite interpolation into the lowest crouch.
+        v = -gravity*flight*duration
+        a = -gravity*duration**2
+        return (v*u*(1-u)**3*(1+3*u) + .5*a*u*u*(1-u)**3
+                - depth*u**3*(10-15*u+6*u*u)
+                + .5*12*duration**2*u**3*(1-u)**2)
+    r = min(1, (t-flight-duration)/.29)
+    return (-depth*(1-r)**3*(1+3*r+6*r*r)
+            + .5*12*.29**2*r*r*(1-r)**3)
+
+
 def cycle(motion, volume, condition):
     if volume not in VOLUMES_ML or condition not in CONDITIONS:
         raise ValueError
@@ -24,8 +45,7 @@ def cycle(motion, volume, condition):
         yaw = -turn * math.cos(a)
         y = -rise * math.cos(2*a - (1.45 if motion == "run" else .5))
         if motion == "jump":
-            t = abs(i / count - .5)
-            y = rise*(1-(t/.153)**2) if t < .153 else -.137*math.sin(math.pi*min(1,(t-.153)/.295))**2
+            y = jump_height(abs(i-count/2)/60, rise)
         x = .19 * turn * math.sin(a)
         c, s = math.cos(yaw), math.sin(yaw)
         positions.append([x, y, 0])

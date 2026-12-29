@@ -96,6 +96,16 @@ export function chest(scene){
         a[k]+=w*delta[n];a[k+1]+=w*delta[n+1];a[k+2]+=w*delta[n+2]
       }
     }
+    // Keep neighbouring rows ordered during compression. Leave the
+    // measured trace untouched and constrain only the rendered textile.
+    const stride=3*(nx+1)
+    for(let i=0;i<=nx;i++){
+      const first=i*3+1,last=first+stride*ny
+      for(let k=last-stride;k>=first;k-=stride){
+        const gap=(rest[k]-rest[k+stride])*.22
+        a[k]=Math.max(a[k],a[k+stride]+gap)
+      }
+    }
     pos.needsUpdate=true
     geometry.computeVertexNormals()
     dots.visible=show
