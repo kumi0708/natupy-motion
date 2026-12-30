@@ -1,3 +1,4 @@
+import {sampleCycle} from './knit.js?v=9'
 import * as T from './lib/three.module.min.js'
 const $=id=>document.getElementById(id)
 const canvas=$('stage'), renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true})
@@ -25,7 +26,7 @@ key.shadow.intensity=.65
 light(2,-2,3,0xcdeeff,.56)
 light(3,2,-2,0x96ffff,4)
 light(-3,1,-3,0xffffff,2)
-import {chest} from './chest.js?v=8'
+import {chest} from './chest.js?v=9'
 const model=chest(scene)
 let clip,motion='run',time=0,playing=true,slow=false,request=0
 const PI=Math.PI
@@ -35,7 +36,7 @@ async function load(){
   const id=++request, volume=+$('volume').value
   $('status').textContent='LOADING'
   try{
-    const response=await fetch('./clips/'+[motion,volume,$('condition').value].join('-')+'.json?v=4')
+    const response=await fetch('./clips/'+[motion,volume,$('condition').value].join('-')+'.json?v=9')
     const data=await response.json()
     if(id!==request)return
     const phase=clip ? time/clip.frames.length : 0
@@ -123,9 +124,7 @@ renderer.setAnimationLoop(now=>{
   if(!clip)return
   const count=clip.frames.length
   if(playing)time=(time+dt*60*(slow?.25:1))%count
-  const i=Math.floor(time),next=(i+1)%count
-  const sample=arr=>arr[i].map((v,k)=>T.MathUtils.lerp(v,arr[next][k],time-i))
-  const yaw=sample(clip.poses)[2],delta=sample(clip.frames)
+  const yaw=sampleCycle(clip.poses,time)[2],delta=sampleCycle(clip.frames,time)
   const dots=$('dots').checked,fabric=$('fabric').checked
   if(lastClip!==clip || lastTime!==time || lastDots!==dots || lastFabric!==fabric){
     model.animate(yaw,delta,dots,fabric,time)

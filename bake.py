@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parents[1] / "src"))
-from natupy import SwayModel, drive_from_poses, VOLUMES_ML, CONDITIONS
+from natupy import SwayModel, arm_swing, drive_from_poses, VOLUMES_ML, CONDITIONS
 
 
 
@@ -38,17 +38,21 @@ def cycle(motion, volume, condition):
     if volume not in VOLUMES_ML or condition not in CONDITIONS:
         raise ValueError
     count, rise, turn = {"run": (40, .035, .12), "walk": (64, .017, .08),
-                         "jump": (78, .19, 0)}[motion]
-    positions, rotations, poses = [], [], []
+                         "jump": (114, .19, 0)}[motion]
+    positions, rotations, poses, arms = [], [], [], []
     for i in range(count):
         a = math.tau * i / count
         yaw = -turn * math.cos(a)
         y = -rise * math.cos(2*a - (1.45 if motion == "run" else .5))
         if motion == "jump":
-            y = jump_height(abs(i-count/2)/60, rise)
+            y = jump_height(abs(i-39)/60, rise)
         x = .19 * turn * math.sin(a)
         c, s = math.cos(yaw), math.sin(yaw)
-        positions.append([x, y, 0])
+        # Synthetic counter-swing and fore-aft acceleration during a stride.
+        swing = {"walk": 17, "run": 31, "jump": 0}[motion] * math.cos(a-.14)
+        arms.append(arm_swing(swing, -swing))
+        z = {"walk": .004, "run": .007, "jump": 0}[motion] * math.sin(2*a-.4)
+        positions.append([x, y, z])
         rotations.append([[c, 0, s], [0, 1, 0], [-s, 0, c]])
         poses.append([x, y, yaw])
     drives = drive_from_poses(positions, rotations, 60, loop=True)
@@ -56,7 +60,7 @@ def cycle(motion, volume, condition):
     points = [(m, k) for m in models for k in m.rest]
     frames = []
     for i in range(4 * count):
-        moved = {m: m.step(1/60, drives[i % count]) for m in models}
+        moved = {m: m.step(1/60, drives[i % count], arm=arms[i % count]) for m in models}
         if i >= 3 * count:
             frames.append([round(v, 7) for m, k in points for v in moved[m][k]])
     return json.dumps(dict(poses=poses, frames=frames, rest=[m.rest[k] for m,k in points],

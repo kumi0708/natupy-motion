@@ -16,24 +16,48 @@ function chord(a,k,d){
   return sqrt(x*x+y*y+z*z)
 }
 
-// A damped response sampled at the clip rate, independent of display FPS.
-// Solve on a periodic history so frame zero has the same state after a seek.
+// Shape-preserving cubic interpolation keeps sampled peaks intact.
+function slope(a,b){
+  return a*b>0 ? 2*a*b/(a+b) : 0
+}
+export function sampleCycle(frames,time){
+  const count=frames.length, i=Math.floor(time), t=time-i
+  const a=frames[(i+count-1)%count],b=frames[i%count]
+  if(!t)return b
+  const c=frames[(i+1)%count],d=frames[(i+2)%count]
+  return b.map((v,j)=>{
+    const diff=c[j]-v
+    return v+diff*t*t*(3-2*t)+t*(1-t)*((1-t)*slope(v-a[j],diff)-t*slope(diff,d[j]-c[j]))
+  })
+}
+
+// Each anchor follows a damped spring. Simulate whole periods before
+// recording so seeking and playback have identical histories.
 export function textileLag(frames,id){
-  const seconds=[.038,.021,.046,.064][id]
-  const decay=Math.exp(-1/(60*seconds))
-  const count=frames.length
-  const norm=(1-decay)/(1-decay**count)
-  const state=new Float64Array(frames[0].length)
-  for(let i=0;i<count;i++){
-    const weight=norm*decay**i
-    const previous=frames[count-1-i]
-    for(let j=0;j<state.length;j++)state[j]+=weight*previous[j]
+  const frequency=[6.8,9.7,5.9,4.8][id]
+  const damping=[.63,.82,.59,.55][id]
+  const substeps=6,dt=1/(60*substeps)
+  const n=frames[0].length
+  const x=new Float64Array(frames[0]),speed=new Float64Array(n)
+  const omega=[.94,1,1.25].map(scale=>scale*2*Math.PI*frequency)
+  const lag=frames.map(()=>new Array(n))
+  for(let cycle=0;cycle<5;cycle++){
+    for(let i=0;i<frames.length;i++){
+      for(let s=1;s<=substeps;s++){
+        const target=sampleCycle(frames,i+(s-.5)/substeps)
+        for(let j=0;j<n;j++){
+          const w=omega[j%3]
+          speed[j]+=dt*(w*w*(target[j]-x[j])-2*damping*w*speed[j])
+          x[j]+=dt*speed[j]
+        }
+      }
+      if(cycle===4){
+        const k=(i+1)%frames.length
+        for(let j=0;j<n;j++)lag[k][j]=.012*Math.tanh((x[j]-frames[k][j])/.012)
+      }
+    }
   }
-  return frames.map(frame=>frame.map((x,j)=>{
-    state[j]=state[j]*decay+(1-decay)*x
-    // Limit slip at high acceleration, particularly at landing.
-    return .012*Math.tanh((state[j]-x)/.012)
-  }))
+  return lag
 }
 
 export function knit(geometry,nx,ny){

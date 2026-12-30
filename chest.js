@@ -1,4 +1,4 @@
-import {knit,textileLag} from './knit.js?v=7'
+import {knit,textileLag,sampleCycle} from './knit.js?v=9'
 import * as T from './lib/three.module.min.js'
 const {sin,cos,PI,abs,exp,sqrt}=Math
 const smooth=T.MathUtils.smoothstep
@@ -197,7 +197,9 @@ export function chest(scene){
         const dist=(x-u)**2+(y-v)**2+(z-w)**2
         if(dist<anchors[n][0])anchors[n]=[dist,k*3]
         if(dist>.012)return
-        const f=exp(-dist/.002)
+        // Localise each side near the cup while keeping the bridge continuous.
+        const across=smooth(abs(x),.002,.034)
+        const f=exp(-dist/.00155)*(x*u<0?1-.94*across:1)*(1-smooth(dist,.008,.012))
         list.push(n*3,f)
         total+=f
       })
@@ -213,9 +215,7 @@ export function chest(scene){
     root.rotation.y=yaw
     const a=pos.array
     a.set(rest)
-    const index=Math.floor(time)%lag.length
-    const next=(index+1)%lag.length
-    const delayed=lag[index].map((v,i)=>T.MathUtils.lerp(v,lag[next][i],time%1))
+    const delayed=sampleCycle(lag,time)
     for(const [k,list,slip] of weights){
       let dx=0,dy=0,dz=0
       for(let i=0;i<list.length;i+=2){

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import {textileLag} from './knit.js'
+import {textileLag,sampleCycle} from './knit.js'
 import {chest} from './chest.js'
 import * as T from './lib/three.module.min.js'
 
@@ -13,11 +13,16 @@ for(const name of files){
   const [motion,size,kind]=name.slice(0,-5).split('-')
   const id=['bra','sports','bikini','none'].indexOf(kind)
   const f=clip.frames
+  assert.equal(f.length,{walk:64,run:40,jump:114}[motion])
+  assert.deepEqual(sampleCycle(f,f.length),f[0])
   const lag=textileLag(f,id)
   const rotated=textileLag([...f.slice(1),f[0]],id)
   for(let i=0;i<f.length;i++){
+    const mid=sampleCycle(f,i+.5)
     const prev=rotated[(i+f.length-1)%f.length]
     for(let j=0;j<f[i].length;j++){
+      const next=f[(i+1)%f.length][j]
+      assert.ok(mid[j]>=Math.min(f[i][j],next)-1e-12&&mid[j]<=Math.max(f[i][j],next)+1e-12)
       assert.ok(Math.abs(lag[i][j]-prev[j])<1e-12,name)
       assert.ok(Math.abs(lag[i][j])<=.012,name)
     }
