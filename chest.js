@@ -1,4 +1,4 @@
-import {knit} from './knit.js?v=6'
+import {knit,textileLag} from './knit.js?v=7'
 import * as T from './lib/three.module.min.js'
 const {sin,cos,PI,abs,exp,sqrt}=Math
 const smooth=T.MathUtils.smoothstep
@@ -112,10 +112,11 @@ export function chest(scene){
   dots.frustumCulled=false
   root.add(dots)
   const transform=new T.Matrix4()
-  let weights=[],anchors=[]
+  let weights=[],anchors=[],lag=[]
   function bind(clip,volume,condition){
     const styles=['bra','sports','bikini','none']
     const id=styles.indexOf(condition)
+    lag=textileLag(clip.frames,id)
     style.value=id
     ribbon.visible=id===0
     textile.roughness=[.51,.78,.45,.93][id]
@@ -166,19 +167,34 @@ export function chest(scene){
         total+=f
       })
       for(let l=1;l<list.length;l+=2)list[l]*=fade/total
-      weights.push([3*k,list])
+      // Stitched edges and the lower band hold position more firmly.
+      const free=smooth(rim,.003,.031)*smooth(y,-.081,-.036)
+      const slip=free*[.47,.21,.55,.78][id]*(.5+.5*smooth(u,.02,.135))
+      weights.push([3*k,list,slip])
     }
     fabric.fit(rest,id)
   }
-  function animate(yaw,delta,show,detail=true){
+  function animate(yaw,delta,show,detail=true,time=0){
     root.rotation.y=yaw
     const a=pos.array
     a.set(rest)
-    for(const [k,list] of weights){
+    const index=Math.floor(time)%lag.length
+    const next=(index+1)%lag.length
+    const delayed=lag[index].map((v,i)=>T.MathUtils.lerp(v,lag[next][i],time%1))
+    for(const [k,list,slip] of weights){
+      let dx=0,dy=0,dz=0
       for(let i=0;i<list.length;i+=2){
         const n=list[i],w=list[i+1]
         a[k]+=w*delta[n];a[k+1]+=w*delta[n+1];a[k+2]+=w*delta[n+2]
+        if(detail){
+          dx+=w*delayed[n]
+          dy+=w*delayed[n+1]
+          dz+=w*delayed[n+2]
+        }
       }
+      a[k]+=slip*dx
+      a[k+1]+=slip*dy
+      a[k+2]+=.32*slip*dz
     }
     // Keep neighbouring rows ordered during compression. Leave the
     // measured trace untouched and constrain only the rendered textile.
@@ -198,6 +214,9 @@ export function chest(scene){
       const center=3*(7*(nx+1)+nx/2)
       ribbon.position.fromArray(a,center)
       ribbon.position.z+=.005
+      const left=center-9,right=center+9
+      ribbon.rotation.z=Math.atan2(a[right+1]-a[left+1],a[right]-a[left])
+      ribbon.rotation.y=-Math.atan2(a[right+2]-a[left+2],a[right]-a[left])
     }
     dots.visible=show
     if(show){

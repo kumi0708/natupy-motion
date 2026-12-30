@@ -13,7 +13,7 @@ function light(x,y,z,color,power){
 light(-3,4,3,0xfff5e5,2.5);light(2,-2,3,0xcdeeff,.62)
 light(3,2,-2,0x96ffff,4)
 light(-3,1,-3,0xffffff,2)
-import {chest} from './chest.js?v=6'
+import {chest} from './chest.js?v=7'
 const model=chest(scene)
 let clip,motion='run',time=0,playing=true,slow=false,request=0
 const PI=Math.PI
@@ -116,7 +116,7 @@ renderer.setAnimationLoop(now=>{
   const yaw=sample(clip.poses)[2],delta=sample(clip.frames)
   const dots=$('dots').checked,fabric=$('fabric').checked
   if(lastClip!==clip || lastTime!==time || lastDots!==dots || lastFabric!==fabric){
-    model.animate(yaw,delta,dots,fabric)
+    model.animate(yaw,delta,dots,fabric,time)
     lastClip=clip
     lastTime=time
     lastDots=dots

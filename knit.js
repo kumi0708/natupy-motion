@@ -16,6 +16,26 @@ function chord(a,k,d){
   return sqrt(x*x+y*y+z*z)
 }
 
+// A damped response sampled at the clip rate, independent of display FPS.
+// Solve on a periodic history so frame zero has the same state after a seek.
+export function textileLag(frames,id){
+  const seconds=[.038,.021,.046,.064][id]
+  const decay=Math.exp(-1/(60*seconds))
+  const count=frames.length
+  const norm=(1-decay)/(1-decay**count)
+  const state=new Float64Array(frames[0].length)
+  for(let i=0;i<count;i++){
+    const weight=norm*decay**i
+    const previous=frames[count-1-i]
+    for(let j=0;j<state.length;j++)state[j]+=weight*previous[j]
+  }
+  return frames.map(frame=>frame.map((x,j)=>{
+    state[j]=state[j]*decay+(1-decay)*x
+    // Limit slip at high acceleration, particularly at landing.
+    return .012*Math.tanh((state[j]-x)/.012)
+  }))
+}
+
 export function knit(geometry,nx,ny){
   const pos=geometry.attributes.position
   const response=new T.BufferAttribute(new Float32Array(2*pos.count),2)
@@ -38,13 +58,18 @@ export function knit(geometry,nx,ny){
       const edge=smooth(Math.min(j,ny-j),3,10)*(1-smooth(s,.205,.258))
       const side=smooth(s,.071,.172)
       const support=id===1?smooth(y,-.079,-.054):1
+      const t=geometry.attributes.uv.getY(v)
+      const line=id===0?abs(Math.hypot((s-.088)*.85,t-.023)-.089):
+        id===1?abs(s-.158+.036*cos(17*(t+.025))):
+        id===2?abs(s-.008):1
+      const binding=.22+.78*smooth(line,.001,.009)
       const seam=.45+.55*Math.max(side,1-smooth(s,.01,.062),smooth(abs(y),.015,.06))
       // Curved creases fan out from the cup seams. Phase is fixed to the
       // material so a replay or a reverse scrub returns the same folds.
       const w=2*Math.PI/period
       const vertical=w*(y+.023*cos(s*23)+.003*sin(46*u+29*y))
       const across=w*(s+.29*y+.006*sin(49*y+12*u))
-      nodes.push({v,k,edge:height*edge*seam*support,vertical,across,
+      nodes.push({v,k,edge:height*edge*seam*support*binding,vertical,across,
         x:1/chord(rest,k,6),y:1/chord(rest,k,3*row),
         d1:1/chord(rest,k,6+3*row),d2:1/chord(rest,k,6-3*row)})
     }
