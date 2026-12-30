@@ -11,9 +11,11 @@ export function chest(scene){
   const textile=new T.MeshPhysicalMaterial({
     side:T.DoubleSide,roughness:.78,sheen:.54,sheenColor:0x6da6a9,sheenRoughness:.78
   })
+  const style={value:0}
   textile.onBeforeCompile=shader=>{
+    shader.uniforms.styleId=style
     shader.vertexShader='varying vec2 cloth;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncloth=uv;')
-    shader.fragmentShader='varying vec2 cloth;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader='uniform float styleId; varying vec2 cloth;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       float u=abs(cloth.x),y=cloth.y;
       float s=u-.158+.036*cos(17.*(y+.025));
       float yoke=smoothstep(-.003,.003,s);
@@ -37,6 +39,39 @@ export function chest(scene){
         float wave=abs(y+.089-.003*sin(cloth.x*490.));
         c=mix(c,vec3(.46,.89,.79),1.-smoothstep(.00065,.001,wave));
       }
+      if(styleId==0.){
+        // Satin with a scalloped lace border and a curved lower seam.
+        float arc=length(vec2((u-.088)*.85,y-.023))-.089;
+        float top=.104-y;
+        float border=top-.024-.004*cos(310.*u);
+        c=mix(vec3(.23,.052,.102),vec3(.088,.015,.045),smoothstep(-.002,.002,arc));
+        c*=.72+.28*smoothstep(0.,.003,abs(arc));
+        float thread=1.-smoothstep(.00025,.00085,abs(abs(arc)-.0019));
+        c+=vec3(.17,.075,.07)*thread*step(.33,fract((u+abs(y)*.24)*365.));
+        float vine=abs(top-.013-.006*sin(310.*u));
+        float petal=abs(length(vec2(sin(310.*u),90.*(top-.013)))-.79);
+        float lace=max(1.-smoothstep(.0004,.0013,vine),1.-smoothstep(.035,.135,petal));
+        c+=vec3(.28,.109,.11)*max(lace,1.-smoothstep(.00035,.0014,abs(border)));
+        if(border<0.) c*=.84+.16*cos(1760.*u)*cos(1800.*y);
+        if(hem<.003)c=vec3(.116,.023,.054);
+      }else if(styleId==2.){
+        // Two-tone printed swim knit with contrast binding.
+        vec2 q=vec2(cloth.x+.21*y,y-.21*cloth.x)*29.;
+        q.x+=.5*floor(q.y);
+        vec2 f=fract(q)-.5;
+        float flower=.235+.082*cos(5.*atan(f.y,f.x));
+        float printMask=1.-smoothstep(flower-.026,flower+.026,length(f));
+        c=mix(vec3(.015,.086,.275),vec3(.84,.76,.56),printMask);
+        c=mix(c,vec3(.93,.23,.095),1.-smoothstep(.051,.088,length(f)));
+        c=mix(c,vec3(.94,.29,.105),1.-smoothstep(.004,.005,hem));
+        c*=.78+.22*smoothstep(0.,.0013,abs(hem-.006));
+        if(u<.008)c=vec3(.87,.22,.085);
+      }else if(styleId==3.){
+        c=vec3(.40,.419,.402)*(.945+.055*cos(1850.*u));
+        c*=.85+.15*smoothstep(.0002,.001,abs(hem-.006));
+        if(hem<.004)c*=.73;
+      }
+      c*=1.+fade*.076*sin(weave.x+.65*cos(weave.y))*cos(weave.y);
       if(!gl_FrontFacing)c*=.36;
       diffuseColor.rgb=c;
     `)
@@ -44,32 +79,74 @@ export function chest(scene){
   const surface=new T.Mesh(geometry,textile)
   surface.frustumCulled=false
   root.add(surface)
+  // Satin ribbon tied to the moving centre panel.
+  const ribbon=new T.Group()
+  root.add(ribbon)
+  const satin=new T.MeshPhysicalMaterial({color:0xb34d69,roughness:.42,side:T.DoubleSide,sheen:.55,sheenColor:0xffb1be})
+  for(const sign of [-1,1]){
+    const loop=new T.PlaneGeometry(1,1,32,4)
+    const v=loop.attributes.position
+    for(let i=0;i<v.count;i++){
+      const t=(v.getX(i)+.5)*2*PI
+      const reach=(1-cos(t))*.5
+      v.setXYZ(i,sign*.018*reach,.005*reach+v.getY(i)*(.004+.008*reach),.004*sin(t)+.005*reach)
+    }
+    loop.computeVertexNormals()
+    ribbon.add(new T.Mesh(loop,satin))
+    const tail=new T.Mesh(new T.BoxGeometry(.005,.018,.001),satin)
+    tail.position.set(sign*.005,-.007,.002)
+    tail.rotation.z=sign*.58
+    ribbon.add(tail)
+  }
+  const knot=new T.Mesh(new T.SphereGeometry(.0045,18,12),satin)
+  knot.scale.x=.78
+  ribbon.add(knot)
   const dotGeo=new T.SphereGeometry(.0025,12,8)
   const dots=new T.InstancedMesh(dotGeo,new T.MeshBasicMaterial({color:0xabffe0}),38)
   dots.frustumCulled=false
   root.add(dots)
   const transform=new T.Matrix4()
   let weights=[],anchors=[]
-  function bind(clip,volume){
+  function bind(clip,volume,condition){
+    const styles=['bra','sports','bikini','none']
+    const id=styles.indexOf(condition)
+    style.value=id
+    ribbon.visible=id===0
+    textile.roughness=[.51,.78,.45,.93][id]
+    textile.sheenColor.setHex([0xffbfce,0x6da6a9,0xffdfac,0xbdb9b1][id])
+    textile.sheen=[.72,.54,.28,.18][id]
+    uv.needsUpdate=true
     weights=[]
     anchors=clip.rest.map(()=>[Infinity,0])
     const size=(volume/400)**.34
     for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
       const a=(i/nx-.5)*2*PI,h=1-j/ny,c=cos(a),k=j*(nx+1)+i
       const front=smooth(c,0,.75)
-      const top=.027+.054*front+.019*exp(-(((abs(a)-.68)/.39)**2))
-      const y=-.104+h*(top+.104)
+      const cup=exp(-(((abs(a)-.68)/.48)**2))
+      const u=abs(a)*.145
+      const top=[
+        .004+.043*front+.045*cup-.023*exp(-((u/.029)**2))+.0014*cos(310*u),
+        .032+.061*front+.016*cup,
+        -.024+.041*front+.086*exp(-(((abs(a)-.63)/.47)**2)),
+        .064+.027*front
+      ][id]
+      const bottom=[-.079-.007*cup,-.104,-.045-.028*front-.006*cup,-.107][id]
+      const y=bottom+h*(top-bottom)
       const rib=1-smooth(y,-.075,-.04)
-      const rim=Math.min(1-h,h)*(top+.104)
-      const trim=.0018*exp(-(((rim-.003)/.0025)**2))+.0013*exp(-(((y+.074)/.002)**2))
+      const rim=Math.min(1-h,h)*(top-bottom)
+      const trim=.0018*exp(-(((rim-.003)/.0025)**2))+(id===1?.0013:0)*exp(-(((y+.074)/.002)**2))
       const x=(.148-.013*rib+.004*(size-1)+trim)*sin(a)
       const radius=(sqrt(x*x+.00024)-.079)/(.068*size**.23)
-      const vertical=(y-.001)/(y>0?.088:.063)
+      const center=[.003,.006,-.002,-.009][id]
+      const vertical=(y-center)/(y>center?.088:.063)
       const d=radius**2+vertical**2
-      const bulge=.064*size*exp(-.91*d-.155*d*d)*smooth(c,0,.52)*smooth(y,-.084,-.026)
-      const z=-.036+(.097-.01*rib+trim)*c+bulge
+      const bulge=[.067,.052,.065,.063][id]*size*exp(-.91*d-.155*d*d)*smooth(c,0,.52)*smooth(y,-.084,-.026)
+      const gather=id===2?.0024*cos(550*y+42*u)*exp(-u/.023):0
+      const wrinkles=id===3?.0017*sin(161*y+19*a+sin(39*u))*smooth(abs(a),.58,1.5):0
+      const bridge=id===1?.016*exp(-((x/.062)**2)-((y/.074)**2))*front:0
+      const z=-.036+(.097-.01*rib+trim+wrinkles)*c+bulge+bridge+gather
       rest.set([x,y,z],k*3)
-      uv.setXY(k,a*.145,y<-.074?y:-.074+.178*(y+.074)/(top+.074))
+      uv.setXY(k,a*.145,id===1?(y<-.074?y:-.074+.178*(y+.074)/(top+.074)):.208*h-.104)
       const fade=smooth(c,0,.52)*smooth(y,-.094,-.03)*(1-.65*smooth(y,.042,.109))
       if(fade===0)continue
       let total=0
@@ -108,6 +185,11 @@ export function chest(scene){
     }
     pos.needsUpdate=true
     geometry.computeVertexNormals()
+    if(ribbon.visible){
+      const center=3*(7*(nx+1)+nx/2)
+      ribbon.position.fromArray(a,center)
+      ribbon.position.z+=.005
+    }
     dots.visible=show
     if(show){
       anchors.forEach(([,k],i)=>dots.setMatrixAt(i,transform.makeTranslation(a[k],a[k+1],a[k+2])))
