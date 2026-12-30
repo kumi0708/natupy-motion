@@ -1,3 +1,4 @@
+import {knit} from './knit.js?v=6'
 import * as T from './lib/three.module.min.js'
 const {sin,cos,PI,abs,exp,sqrt}=Math
 const smooth=T.MathUtils.smoothstep
@@ -6,6 +7,7 @@ export function chest(scene){
   scene.add(root)
   const nx=224,ny=88
   const geometry=new T.PlaneGeometry(1,1,nx,ny)
+  const fabric=knit(geometry,nx,ny)
   const pos=geometry.attributes.position
   const rest=pos.array.slice(),uv=geometry.attributes.uv
   const textile=new T.MeshPhysicalMaterial({
@@ -14,8 +16,8 @@ export function chest(scene){
   const style={value:0}
   textile.onBeforeCompile=shader=>{
     shader.uniforms.styleId=style
-    shader.vertexShader='varying vec2 cloth;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncloth=uv;')
-    shader.fragmentShader='uniform float styleId; varying vec2 cloth;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.vertexShader='attribute vec2 response; varying vec2 loadState; varying vec2 cloth;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncloth=uv;loadState=response;')
+    shader.fragmentShader='uniform float styleId; varying vec2 loadState; varying vec2 cloth;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       float u=abs(cloth.x),y=cloth.y;
       float s=u-.158+.036*cos(17.*(y+.025));
       float yoke=smoothstep(-.003,.003,s);
@@ -72,9 +74,13 @@ export function chest(scene){
         if(hem<.004)c*=.73;
       }
       c*=1.+fade*.076*sin(weave.x+.65*cos(weave.y))*cos(weave.y);
+      // The UVs travel with the stretch. Yarn highlights become clearer
+      // under tension and the inside of a crease receives less light.
+      c*=1.+.054*loadState.x+.17*min(0.,loadState.y);
+      c+=vec3(.008)*loadState.x*fade*cos(weave.x+weave.y);
       if(!gl_FrontFacing)c*=.36;
       diffuseColor.rgb=c;
-    `)
+    `).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor-.12*loadState.x-.035*loadState.y,.28,1.);')
   }
   const surface=new T.Mesh(geometry,textile)
   surface.frustumCulled=false
@@ -162,8 +168,9 @@ export function chest(scene){
       for(let l=1;l<list.length;l+=2)list[l]*=fade/total
       weights.push([3*k,list])
     }
+    fabric.fit(rest,id)
   }
-  function animate(yaw,delta,show){
+  function animate(yaw,delta,show,detail=true){
     root.rotation.y=yaw
     const a=pos.array
     a.set(rest)
@@ -183,6 +190,8 @@ export function chest(scene){
         a[k]=Math.max(a[k],a[k+stride]+gap)
       }
     }
+    if(detail)fabric.deform()
+    else fabric.reset()
     pos.needsUpdate=true
     geometry.computeVertexNormals()
     if(ribbon.visible){

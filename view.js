@@ -13,7 +13,7 @@ function light(x,y,z,color,power){
 light(-3,4,3,0xfff5e5,2.5);light(2,-2,3,0xcdeeff,.62)
 light(3,2,-2,0x96ffff,4)
 light(-3,1,-3,0xffffff,2)
-import {chest} from './chest.js?v=5'
+import {chest} from './chest.js?v=6'
 const model=chest(scene)
 let clip,motion='run',time=0,playing=true,slow=false,request=0
 const PI=Math.PI
@@ -104,7 +104,7 @@ function chart(frame,dy){
   g.fillStyle='#fff'
   g.fill()
 }
-let last=0
+let last=0,lastClip,lastTime,lastDots,lastFabric
 renderer.setAnimationLoop(now=>{
   const dt=Math.min(.1,(now-last)/1000)
   last=now
@@ -114,11 +114,18 @@ renderer.setAnimationLoop(now=>{
   const i=Math.floor(time),next=(i+1)%count
   const sample=arr=>arr[i].map((v,k)=>T.MathUtils.lerp(v,arr[next][k],time-i))
   const yaw=sample(clip.poses)[2],delta=sample(clip.frames)
-  model.animate(yaw,delta,$('dots').checked)
+  const dots=$('dots').checked,fabric=$('fabric').checked
+  if(lastClip!==clip || lastTime!==time || lastDots!==dots || lastFabric!==fabric){
+    model.animate(yaw,delta,dots,fabric)
+    lastClip=clip
+    lastTime=time
+    lastDots=dots
+    lastFabric=fabric
+    chart(time,delta[clip.tip*3+1])
+  }
   camera.position.setFromSphericalCoords(zoom*Math.max(.59,.69/camera.aspect),PI/2-elevation,angle)
   camera.lookAt(0,0,0)
   renderer.render(scene,camera)
-  chart(time,delta[clip.tip*3+1])
 })
 load()
 

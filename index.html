@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NatuPy — Motion Studio</title>
+<link rel="icon" href="data:,"><title>NatuPy — Motion Studio</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101518;color:#eef4f4;font:14px system-ui,sans-serif;--mint:#78efd1}
 header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -33,6 +33,7 @@ footer{padding:15px 4vw;flex-wrap:wrap}
 <label for="condition">サポート条件</label>
 <select id="condition"><option value="bra">通常ブラ</option><option value="sports">スポーツブラ</option><option value="bikini">ビキニ</option><option value="none">サポートなし（薄手の布）</option></select>
 <label for="volume">片側の体積</label><select id="volume"></select>
+<label class="row">生地の張りとシワ<input type="checkbox" id="fabric" checked></label>
 <label class="row">計算点を表示（左右各19点）<input type="checkbox" id="dots"></label>
 <hr>
 <div class="row"><small>左 N3 の上下変位</small><output id="mm"></output></div>
@@ -41,7 +42,7 @@ footer{padding:15px 4vw;flex-wrap:wrap}
 <div class="row"><button id="play">一時停止</button><button id="slow">0.25×</button><button id="reset">正面</button></div>
 </aside></main>
 <footer><span>成人用の胸部モデル。胸郭を基準に変形を表示します。衣装はイメージです。実測値ではありません。</span><a href="https://github.com/mino-minomushi/NatuPy">NatuPy 原版 ↗</a></footer>
-<script type="module" src="view.js?v=5"></script>
+<script type="module" src="view.js?v=6"></script>
 </html>
 
 
