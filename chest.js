@@ -34,12 +34,20 @@ export function chest(scene){
       float edge=1.-smoothstep(.0006,.001,abs(hem-.003));
       c=mix(c,vec3(.13,.58,.52),edge);
       vec2 weave=cloth*vec2(4450.,3650.);
-      float fade=1.-smoothstep(1.8,4.5,length(fwidth(weave)));
+      float fade=1.-smoothstep(1.15,2.85,length(fwidth(weave)));
       c*=1.+fade*(.095*sin(weave.x+sin(weave.y))+.072*cos(weave.y*1.6-weave.x));
       c*=1.+(1.-band)*.13*cos(cloth.x*3400.);
       if (u<.022 && abs(y+.089)<.005){
         float wave=abs(y+.089-.003*sin(cloth.x*490.));
         c=mix(c,vec3(.46,.89,.79),1.-smoothstep(.00065,.001,wave));
+      }
+      // Height in metres, following the garment UVs through deformation.
+      float ridge=.00045*(1.-smoothstep(.0003,.002,abs(hem-.003)));
+      float yarn=.000037;
+      if(styleId==1.){
+        ridge+=.00038*exp(-s*s*180000.)+.00021*stitch*(1.-smoothstep(.00025,.0011,seam));
+        ridge+=.00012*(1.-band)*cos(cloth.x*3400.)*fade;
+        yarn=.000063;
       }
       if(styleId==0.){
         // Satin with a scalloped lace border and a curved lower seam.
@@ -54,6 +62,10 @@ export function chest(scene){
         float petal=abs(length(vec2(sin(310.*u),90.*(top-.013)))-.79);
         float lace=max(1.-smoothstep(.0004,.0013,vine),1.-smoothstep(.035,.135,petal));
         c+=vec3(.28,.109,.11)*max(lace,1.-smoothstep(.00035,.0014,abs(border)));
+        ridge+=.00020*lace+.00024*(1.-smoothstep(.0003,.0015,abs(border)));
+        ridge+=.00016*thread-.00042*exp(-arc*arc*135000.);
+        float pleat=sin(1530.*u+12.*sin(42.*y));
+        ridge+=.00009*pleat*exp(-abs(arc)*122.)*fade;
         if(border<0.) c*=.84+.16*cos(1760.*u)*cos(1800.*y);
         if(hem<.003)c=vec3(.116,.023,.054);
       }else if(styleId==2.){
@@ -67,28 +79,45 @@ export function chest(scene){
         c=mix(c,vec3(.93,.23,.095),1.-smoothstep(.051,.088,length(f)));
         c=mix(c,vec3(.94,.29,.105),1.-smoothstep(.004,.005,hem));
         c*=.78+.22*smoothstep(0.,.0013,abs(hem-.006));
+        ridge+=.00033*(1.-smoothstep(.0004,.002,abs(u-.008)));
+        ridge-=.0002*(1.-smoothstep(.0002,.001,abs(hem-.006)));
+        yarn=.000024;
         if(u<.008)c=vec3(.87,.22,.085);
       }else if(styleId==3.){
         c=vec3(.40,.419,.402)*(.945+.055*cos(1850.*u));
         c*=.85+.15*smoothstep(.0002,.001,abs(hem-.006));
+        ridge+=.00011*cos(1850.*u)*(1.-smoothstep(1.1,2.5,fwidth(u)*1850.));
+        yarn=.000078;
         if(hem<.004)c*=.73;
       }
+      float knitHeight=sin(weave.x+.76*cos(weave.y))+.64*cos(weave.y+.58*sin(weave.x));
+      ridge+=fade*yarn*knitHeight*(1.-.32*loadState.x);
       c*=1.+fade*.076*sin(weave.x+.65*cos(weave.y))*cos(weave.y);
       // The UVs travel with the stretch. Yarn highlights become clearer
       // under tension and the inside of a crease receives less light.
-      c*=1.+.054*loadState.x+.17*min(0.,loadState.y);
+      c*=1.+.054*loadState.x+.23*clamp(loadState.y,-1.,0.);
       c+=vec3(.008)*loadState.x*fade*cos(weave.x+weave.y);
       if(!gl_FrontFacing)c*=.36;
       diffuseColor.rgb=c;
-    `).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor-.12*loadState.x-.035*loadState.y,.28,1.);')
+    `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      // Surface gradient in view space, with a bounded slope at silhouettes.
+      vec3 tx=dFdx(-vViewPosition), ty=dFdy(-vViewPosition);
+      vec3 bx=cross(ty,normal),by=cross(normal,tx);
+      float area=dot(tx,bx);
+      vec3 gradient=(bx*dFdx(ridge)+by*dFdy(ridge))*sign(area)/max(abs(area),1e-10);
+      normal=normalize(normal-gradient/(1.+length(gradient)*1.35));
+    `).replace('#include <roughnessmap_fragment>' ,'#include <roughnessmap_fragment>\nroughnessFactor=clamp(roughnessFactor-.12*loadState.x-.035*loadState.y,.28,1.);')
   }
   const surface=new T.Mesh(geometry,textile)
+  surface.castShadow=surface.receiveShadow=true
   surface.frustumCulled=false
   root.add(surface)
   // Satin ribbon tied to the moving centre panel.
   const ribbon=new T.Group()
   root.add(ribbon)
   const satin=new T.MeshPhysicalMaterial({color:0xb34d69,roughness:.42,side:T.DoubleSide,sheen:.55,sheenColor:0xffb1be})
+  const tails=[]
   for(const sign of [-1,1]){
     const loop=new T.PlaneGeometry(1,1,32,4)
     const v=loop.attributes.position
@@ -99,24 +128,30 @@ export function chest(scene){
     }
     loop.computeVertexNormals()
     ribbon.add(new T.Mesh(loop,satin))
-    const tail=new T.Mesh(new T.BoxGeometry(.005,.018,.001),satin)
-    tail.position.set(sign*.005,-.007,.002)
+    const strip=new T.PlaneGeometry(.005,.019,4,16)
+    const tail=new T.Mesh(strip,satin)
+    strip.translate(0,-.0095,0)
+    tail.position.set(sign*.001,0,.003)
+    tails.push(tail)
     tail.rotation.z=sign*.58
     ribbon.add(tail)
   }
   const knot=new T.Mesh(new T.SphereGeometry(.0045,18,12),satin)
   knot.scale.x=.78
   ribbon.add(knot)
+  for(const piece of ribbon.children)piece.castShadow=piece.receiveShadow=true
   const dotGeo=new T.SphereGeometry(.0025,12,8)
   const dots=new T.InstancedMesh(dotGeo,new T.MeshBasicMaterial({color:0xabffe0}),38)
   dots.frustumCulled=false
   root.add(dots)
   const transform=new T.Matrix4()
-  let weights=[],anchors=[],lag=[]
+  let weights=[],anchors=[],lag=[],centerPoints=[]
   function bind(clip,volume,condition){
     const styles=['bra','sports','bikini','none']
     const id=styles.indexOf(condition)
     lag=textileLag(clip.frames,id)
+    centerPoints=clip.rest.map(([x,y],i)=>({i,d:x*x+(y-.021)**2}))
+      .sort((a,b)=>a.d-b.d).slice(0,2).map(p=>3*p.i+1)
     style.value=id
     ribbon.visible=id===0
     textile.roughness=[.51,.78,.45,.93][id]
@@ -214,6 +249,18 @@ export function chest(scene){
       const center=3*(7*(nx+1)+nx/2)
       ribbon.position.fromArray(a,center)
       ribbon.position.z+=.005
+      // Let the free ends curl outward when the centre panel decelerates.
+      for(const tail of tails){
+        const strip=tail.geometry.attributes.position
+        const side=Math.sign(tail.position.x)
+        const bend=detail?(delayed[centerPoints[0]]+delayed[centerPoints[1]])* .24:0
+        for(let i=0;i<strip.count;i++){
+          const t=Math.floor(i/5)/16
+          strip.setZ(i,t*t*(.0035+side*.00065+bend)+.001*sin(5*t)+strip.getX(i)*t*.28*side)
+        }
+        strip.needsUpdate=true
+        tail.geometry.computeVertexNormals()
+      }
       const left=center-9,right=center+9
       ribbon.rotation.z=Math.atan2(a[right+1]-a[left+1],a[right]-a[left])
       ribbon.rotation.y=-Math.atan2(a[right+2]-a[left+2],a[right]-a[left])

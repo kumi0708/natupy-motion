@@ -9,11 +9,23 @@ function light(x,y,z,color,power){
   const l=new T.DirectionalLight(color,power)
   l.position.set(x,y,z)
   scene.add(l)
+  return l
 }
-light(-3,4,3,0xfff5e5,2.5);light(2,-2,3,0xcdeeff,.62)
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+const key=light(-3,4,3,0xfff5e5,2.65)
+key.castShadow=true
+key.shadow.mapSize.set(1024,1024)
+Object.assign(key.shadow.camera,{left:-.235,right:.235,top:.235,bottom:-.235,near:5.3,far:6.4})
+key.shadow.camera.updateProjectionMatrix()
+key.shadow.normalBias=.00085
+key.shadow.bias=-.00028
+key.shadow.radius=2.3
+key.shadow.intensity=.65
+light(2,-2,3,0xcdeeff,.56)
 light(3,2,-2,0x96ffff,4)
 light(-3,1,-3,0xffffff,2)
-import {chest} from './chest.js?v=7'
+import {chest} from './chest.js?v=8'
 const model=chest(scene)
 let clip,motion='run',time=0,playing=true,slow=false,request=0
 const PI=Math.PI
