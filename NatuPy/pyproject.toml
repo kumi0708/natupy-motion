@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "NatuPy"
+version = "0.1.0"
+description = "Natural Breast Motion Physics in Python: lightweight equations based on finite element analysis, for adult 3D avatars"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+authors = [{ name = "るー (@ru__ru__ru__ru)" }]
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+keywords = ["biomechanics", "reduced-order model", "finite element", "secondary motion", "animation"]
+
+[project.scripts]
+natupy = "natupy.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+natupy = ["data/*.json"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

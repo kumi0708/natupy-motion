@@ -29,3 +29,16 @@ NatuPy © 2026 るー (@ru__ru__ru__ru) は LICENSE-NatuPy、Three.js r180 は L
 織り目や縫い目は表面の凹凸を陰影で表現します。拡大率に応じて細かな模様を抑え、リボンの端は中央の布地に遅れて曲がります。
 
 歩行・走行には合成した腕振りと胸郭の前後加速度を含めています。ジャンプは着地後の静止時間を含む114フレームです。再生時は極値を超えない3次補間で胸郭と生地の動きをつなぎます。
+
+## プロジェクト一式
+
+[NatuPy](NatuPy/) に開発用の構成を収録しています。ルートの Web 版は GitHub Pages 用です。
+
+- [Python ライブラリと使い方](NatuPy/README.ja.md)
+- [Three.js ビューアと計算済みデータ](NatuPy/examples/viewer/)
+- [Unreal Engine 5.9 用 NatuLab](NatuPy/UE5/)
+- [検証データ](NatuPy/validation/) と [テスト](NatuPy/tests/)
+
+UE5 版の同梱データはローカルのスナップショットです。Web 版の最新クリップから作り直す場合は NatuPy 内で python UE5/convert.py を実行してください。既存の .bin が上書きされます。
+
+MetaHuman の髪素材は同梱していません。必要な場合は MetaHuman Creator Core Data を導入した環境で Unreal Python から [Groom.py](NatuPy/UE5/Groom.py) を実行してください。個別の認証情報、ビルド生成物、キャッシュは含めていません。
