@@ -10,6 +10,15 @@
 
 [操作と比較](#compare) · [変位の読み方](#trace) · [計算と描画](#engine) · [ローカル実行](#run) · [UE5 連携](#ue5) · [テスト](#tests)
 
+## UE5 のデモ動画を見る
+
+カバー画像を押すと、各15秒の無音動画が開きます。UE5 版の異なる開発段階を収録しています。
+
+| 動作と左右の N3 波形 | 生地の質感と動き |
+|:---:|:---:|
+| <a href="https://kumi0708.github.io/natupy-motion/NatuPy/UE5/NatuPy-UE5-15s.mp4"><img src="NatuPy/UE5/NatuPy-UE5-cover.jpg" alt="動作と左右の N3 波形" width="215"></a> | <a href="https://kumi0708.github.io/natupy-motion/NatuPy/UE5/NatuPy-Textiles-15s.mp4"><img src="NatuPy/UE5/NatuPy-Textiles-cover.jpg" alt="生地の質感と動き" width="215"></a> |
+| [▶ MP4 · 15 s](https://kumi0708.github.io/natupy-motion/NatuPy/UE5/NatuPy-UE5-15s.mp4) | [▶ MP4 · 15 s](https://kumi0708.github.io/natupy-motion/NatuPy/UE5/NatuPy-Textiles-15s.mp4) |
+
 <a id="compare"></a>
 ## 同じ瞬間で4条件を比べる
 
@@ -152,6 +161,15 @@ Windows で [NatuLab.uproject](NatuPy/UE5/NatuLab.uproject) を開き、Entry �
 - [Lab.cpp](NatuPy/UE5/Source/NatuLab/Lab.cpp) の `DisplacementsCM` は `(x, y, z)` m を `(z, −x, y) × 100` cm に変換します。UE5 の布には [Chaos Cloth](NatuPy/UE5/Source/NatuLab/Jersey.h) を使うため、入力が同じでも Web 版とシワの形は異なります。
 - MetaHuman の髪素材は同梱していません。必要な場合は MetaHuman Creator Core Data を導入し、Unreal Python で [Groom.py](NatuPy/UE5/Groom.py) を実行します。
 
+<details>
+<summary>UE5 版の衣装4種類</summary>
+
+![UE5 版の衣装4種類](NatuPy/UE5/Textiles.jpg)
+
+個別の画面を見る　[スポーツニット](NatuPy/UE5/Sport.png) · [水着](NatuPy/UE5/Swim.png) · [リブ地](NatuPy/UE5/Rib.png) · [跳躍](NatuPy/UE5/Jump.png)
+
+</details>
+
 <a id="tests"></a>
 ## 検証と出典
 
@@ -162,3 +180,5 @@ Windows で [NatuLab.uproject](NatuPy/UE5/NatuLab.uproject) を開き、Entry �
 | `python NatuPy/validation/validate.py --check` | Python モデルの FEM 比較結果を保存済みの [results.csv](NatuPy/validation/results.csv) と照合 |
 
 原版の [利用方法](NatuPy/docs/USAGE.ja.md) · [NatuPy の MIT ライセンス](LICENSE-NatuPy) · [Three.js の MIT ライセンス](LICENSE-three) · [第三者の権利表記](NatuPy/THIRD_PARTY_NOTICES.md)
+
+[未学習の走行入力による比較図 · 400 mL](NatuPy/docs/run-comparison.svg)

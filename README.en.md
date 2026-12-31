@@ -10,6 +10,15 @@ Watch how the breast surface moves relative to the thorax during a walk, run or 
 
 [Compare conditions](#compare) · [Read the trace](#trace) · [How it works](#engine) · [Run locally](#run) · [UE5 integration](#ue5) · [Tests](#tests)
 
+## Watch the UE5 demos
+
+Select a cover to play a silent 15-second MP4. These recordings show two stages of the UE5 viewer.
+
+| Motion and left/right N3 traces | Textile details and motion |
+|:---:|:---:|
+| <a href="https://kumi0708.github.io/natupy-motion/NatuPy/UE5/NatuPy-UE5-15s.mp4"><img src="NatuPy/UE5/NatuPy-UE5-cover.jpg" alt="Motion and left/right N3 traces" width="215"></a> | <a href="https://kumi0708.github.io/natupy-motion/NatuPy/UE5/NatuPy-Textiles-15s.mp4"><img src="NatuPy/UE5/NatuPy-Textiles-cover.jpg" alt="Textile details and motion" width="215"></a> |
+| [▶ MP4 · 15 s](https://kumi0708.github.io/natupy-motion/NatuPy/UE5/NatuPy-UE5-15s.mp4) | [▶ MP4 · 15 s](https://kumi0708.github.io/natupy-motion/NatuPy/UE5/NatuPy-Textiles-15s.mp4) |
+
 <a id="compare"></a>
 ## Compare four conditions at the same instant
 
@@ -152,6 +161,15 @@ On Windows, open [NatuLab.uproject](NatuPy/UE5/NatuLab.uproject), press Play on 
 - In [Lab.cpp](NatuPy/UE5/Source/NatuLab/Lab.cpp), `DisplacementsCM` maps `(x, y, z)` metres to `(z, −x, y) × 100` centimetres. UE5 runs [Chaos Cloth](NatuPy/UE5/Source/NatuLab/Jersey.h), so folds can differ from the web version even with identical inputs.
 - The MetaHuman groom is omitted. If needed, install MetaHuman Creator Core Data and run [Groom.py](NatuPy/UE5/Groom.py) in Unreal Python.
 
+<details>
+<summary>UE5 textile gallery</summary>
+
+![UE5 textile gallery](NatuPy/UE5/Textiles.jpg)
+
+Open individual captures　[Sports knit](NatuPy/UE5/Sport.png) · [Swimwear](NatuPy/UE5/Swim.png) · [Rib knit](NatuPy/UE5/Rib.png) · [Jump](NatuPy/UE5/Jump.png)
+
+</details>
+
 <a id="tests"></a>
 ## Tests and credits
 
@@ -162,3 +180,5 @@ On Windows, open [NatuLab.uproject](NatuPy/UE5/NatuLab.uproject), press Play on 
 | `python NatuPy/validation/validate.py --check` | Compares the Python model’s FEA validation results with the saved [results.csv](NatuPy/validation/results.csv). |
 
 [Upstream usage guide](NatuPy/docs/USAGE.md) · [NatuPy MIT license](LICENSE-NatuPy) · [Three.js MIT license](LICENSE-three) · [Third-party notices](NatuPy/THIRD_PARTY_NOTICES.md)
+
+[Held-out run comparison · 400 mL](NatuPy/docs/run-comparison.svg)
